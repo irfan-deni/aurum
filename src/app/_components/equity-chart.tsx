@@ -69,7 +69,9 @@ export function EquityChart({
 }) {
   if (points.length === 0) {
     return (
-      <p className="py-16 text-center text-muted">No readings in this period.</p>
+      <p className="py-16 text-center text-muted-foreground">
+        No readings in this period.
+      </p>
     );
   }
 
@@ -88,7 +90,7 @@ export function EquityChart({
 
   return (
     <>
-      <ul className="flex gap-5 text-sm text-muted">
+      <ul className="flex gap-5 text-sm text-muted-foreground">
         {SERIES.map(({ key, name, color }) => (
           <li key={key} className="flex items-center gap-2">
             <LineKey color={color} />
@@ -103,7 +105,7 @@ export function EquityChart({
             data={data}
             margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
           >
-            <CartesianGrid vertical={false} stroke="var(--line)" />
+            <CartesianGrid vertical={false} stroke="var(--border)" />
             <XAxis
               dataKey="time"
               type="number"
@@ -111,7 +113,7 @@ export function EquityChart({
               domain={["dataMin", "dataMax"]}
               ticks={ticks}
               tickFormatter={formatDay}
-              tick={{ fill: "var(--muted)", fontSize: 12 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
               tickLine={false}
               axisLine={{ stroke: "var(--axis)" }}
               tickMargin={8}
@@ -120,7 +122,7 @@ export function EquityChart({
             <YAxis
               domain={["auto", "auto"]}
               tickFormatter={formatAxisMoney}
-              tick={{ fill: "var(--muted)", fontSize: 12 }}
+              tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
               tickLine={false}
               axisLine={false}
               width="auto"
@@ -131,8 +133,8 @@ export function EquityChart({
                 const point: Point | undefined = payload?.[0]?.payload?.point;
                 if (!active || !point) return null;
                 return (
-                  <div className="rounded-lg border border-line bg-surface px-3 py-2 text-sm shadow-md">
-                    <p className="text-muted">
+                  <div className="rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-md">
+                    <p className="text-muted-foreground">
                       {formatDateTime(point.capturedAt)}
                     </p>
                     {SERIES.map(({ key, name, color }) => (
@@ -141,7 +143,7 @@ export function EquityChart({
                         <span className="font-medium">
                           {formatMoney(point[key], currency)}
                         </span>
-                        <span className="text-muted">{name}</span>
+                        <span className="text-muted-foreground">{name}</span>
                       </p>
                     ))}
                   </div>
@@ -158,7 +160,7 @@ export function EquityChart({
                 stroke={color}
                 strokeWidth={2}
                 dot={false}
-                activeDot={{ r: 4, stroke: "var(--surface)", strokeWidth: 2 }}
+                activeDot={{ r: 4, stroke: "var(--card)", strokeWidth: 2 }}
                 isAnimationActive={false}
               />
             ))}
@@ -166,13 +168,13 @@ export function EquityChart({
         </ResponsiveContainer>
       </div>
 
-      <details className="mt-4 border-t border-line pt-2 text-sm">
-        <summary className="cursor-pointer py-3 text-muted hover:text-foreground">
+      <details className="mt-4 border-t border-border pt-2 text-sm">
+        <summary className="cursor-pointer py-3 text-muted-foreground hover:text-foreground">
           Show as table
         </summary>
         <div className="max-h-80 overflow-auto" tabIndex={0}>
           <table className="w-full text-right tabular-nums">
-            <thead className="sticky top-0 bg-surface text-muted">
+            <thead className="sticky top-0 bg-card text-muted-foreground">
               <tr>
                 <th scope="col" className="py-2 text-left font-normal">
                   Time (Malaysia)
@@ -186,7 +188,7 @@ export function EquityChart({
             </thead>
             <tbody>
               {[...data].reverse().map(({ time, point }) => (
-                <tr key={time} className="border-t border-line">
+                <tr key={time} className="border-t border-border">
                   <td className="py-2 text-left">{formatDateTime(time)}</td>
                   {SERIES.map(({ key }) => (
                     <td key={key} className="py-2 pl-3">

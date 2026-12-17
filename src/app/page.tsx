@@ -1,6 +1,9 @@
+import { EmptyState } from "./_components/empty-state";
 import { AccountSummary } from "./_components/account-summary";
 import { EquityChart } from "./_components/equity-chart";
 import { RangePicker } from "./_components/range-picker";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { getDashboard } from "@/db/queries/dashboard";
 import { formatDateTime } from "@/lib/format";
 import { rangeSchema } from "@/lib/range";
@@ -20,14 +23,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                 <h1 className="text-xl font-semibold">
                   {dashboard.account.label}
                 </h1>
-                <span className="rounded-md border border-axis px-2 py-0.5 text-xs font-medium">
-                  Demo
-                </span>
+                <Badge variant="outline">Demo</Badge>
               </div>
-              <p className="text-sm text-muted">{dashboard.account.broker}</p>
+              <p className="text-sm text-muted-foreground">
+                {dashboard.account.broker}
+              </p>
             </div>
             {dashboard.latest && (
-              <p className="text-sm text-muted">
+              <p className="text-sm text-muted-foreground">
                 Last reading {formatDateTime(dashboard.latest.capturedAt)}{" "}
                 (Malaysia)
               </p>
@@ -60,25 +63,18 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               Equity and balance
             </h2>
             <RangePicker selected={range} />
-            <div className="rounded-xl border border-line bg-surface p-4 sm:p-6">
-              <EquityChart
-                points={dashboard.points}
-                currency={dashboard.account.currency}
-                range={range}
-              />
-            </div>
+            <Card className="sm:[--card-spacing:--spacing(6)]">
+              <CardContent>
+                <EquityChart
+                  points={dashboard.points}
+                  currency={dashboard.account.currency}
+                  range={range}
+                />
+              </CardContent>
+            </Card>
           </section>
         </>
       )}
     </main>
-  );
-}
-
-function EmptyState({ title, text }: { title: string; text: string }) {
-  return (
-    <section className="rounded-xl border border-line bg-surface px-6 py-16 text-center">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <p className="mt-2 text-muted">{text}</p>
-    </section>
   );
 }

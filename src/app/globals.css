@@ -1,17 +1,37 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Follow the device setting instead of shadcn's default .dark class. */
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 :root {
   color-scheme: light;
+  --radius: 0.625rem;
   --background: #f9f9f9;
-  --surface: #ffffff;
   --foreground: #191919;
-  --muted: #666666;
-  --line: #e7e7e7;
-  --axis: #c2c2c2;
-  /* Brand only: never used for data or warnings. */
+  --card: #ffffff;
+  --card-foreground: #191919;
+  --popover: #ffffff;
+  --popover-foreground: #191919;
+  --primary: #191919;
+  --primary-foreground: #ffffff;
+  --secondary: #efefef;
+  --secondary-foreground: #191919;
+  --muted: #f1f1f1;
+  --muted-foreground: #666666;
+  --accent: #f1f1f1;
+  --accent-foreground: #191919;
+  --destructive: #b8292a;
+  --border: #e7e7e7;
+  --input: #c2c2c2;
+  --ring: #856000;
+
+  /* Aurum additions. Gold is brand only: never used for data or warnings. */
   --gold: #856000;
   --profit: #006c10;
   --loss: #b8292a;
+  --axis: #c2c2c2;
   --series-equity: #257de0;
   --series-balance: #f47230;
 }
@@ -20,14 +40,28 @@
   :root {
     color-scheme: dark;
     --background: #0b0b0b;
-    --surface: #191919;
     --foreground: #efefef;
-    --muted: #9c9c9c;
-    --line: #303030;
-    --axis: #474747;
+    --card: #191919;
+    --card-foreground: #efefef;
+    --popover: #191919;
+    --popover-foreground: #efefef;
+    --primary: #efefef;
+    --primary-foreground: #191919;
+    --secondary: #303030;
+    --secondary-foreground: #efefef;
+    --muted: #262626;
+    --muted-foreground: #9c9c9c;
+    --accent: #262626;
+    --accent-foreground: #efefef;
+    --destructive: #f07f7f;
+    --border: #303030;
+    --input: #474747;
+    --ring: #dfb950;
+
     --gold: #dfb950;
     --profit: #53c556;
     --loss: #f07f7f;
+    --axis: #474747;
     --series-equity: #338ced;
     --series-balance: #e76624;
   }
@@ -35,20 +69,47 @@
 
 @theme inline {
   --color-background: var(--background);
-  --color-surface: var(--surface);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
-  --color-line: var(--line);
-  --color-axis: var(--axis);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-gold: var(--gold);
   --color-profit: var(--profit);
   --color-loss: var(--loss);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
   --font-sans: var(--font-geist-sans);
+  --font-heading: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background font-sans text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
 }
