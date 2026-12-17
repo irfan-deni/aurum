@@ -15,7 +15,7 @@ import {
   formatDay,
   formatMoney,
 } from "@/lib/format";
-import type { Range } from "@/lib/range";
+import type { Range } from "@/lib/dashboard-params";
 
 type Point = { capturedAt: Date; equity: string; balance: string };
 
@@ -67,10 +67,10 @@ export function EquityChart({
   currency: string;
   range: Range;
 }) {
-  if (points.length === 0) {
+  if (points.length < 2) {
     return (
       <p className="py-16 text-center text-muted-foreground">
-        No readings in this period.
+        Not enough readings in this period to draw a chart.
       </p>
     );
   }

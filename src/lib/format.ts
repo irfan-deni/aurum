@@ -24,6 +24,14 @@ export function formatAxisMoney(value: number) {
   );
 }
 
+// MT4 prices have up to 5 decimals; stored trailing zeros are dropped.
+export function formatPrice(value: string) {
+  return new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 5,
+  }).format(value as Decimal);
+}
+
 export function formatPercent(value: string) {
   return `${new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 }).format(value as Decimal)}%`;
 }

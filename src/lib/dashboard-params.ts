@@ -9,5 +9,21 @@ export const RANGE_LABELS: Record<Range, string> = {
   "90d": "90 days",
 };
 
-// URL input is untrusted: anything unexpected falls back to 30 days.
-export const rangeSchema = z.enum(RANGES).catch("30d");
+// URL input is untrusted: anything unexpected falls back to a default.
+const paramsSchema = z.object({
+  account: z.uuid().optional().catch(undefined),
+  range: z.enum(RANGES).catch("30d"),
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+});
+export type DashboardParams = z.infer<typeof paramsSchema>;
+
+export function parseDashboardParams(input: unknown) {
+  return paramsSchema.parse(input);
+}
+
+export function dashboardHref({ account, range, page }: DashboardParams) {
+  const query = new URLSearchParams({ range });
+  if (account) query.set("account", account);
+  if (page > 1) query.set("page", String(page));
+  return `/?${query}`;
+}

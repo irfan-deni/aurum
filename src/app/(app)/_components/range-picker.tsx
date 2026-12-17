@@ -1,24 +1,25 @@
-import Link from "next/link";
-import { buttonVariants } from "@/components/ui/button";
-import { RANGE_LABELS, RANGES, type Range } from "@/lib/range";
+import { LinkButton } from "@/components/link-button";
+import {
+  dashboardHref,
+  RANGE_LABELS,
+  RANGES,
+  type DashboardParams,
+} from "@/lib/dashboard-params";
 
-export function RangePicker({ selected }: { selected: Range }) {
+export function RangePicker({ params }: { params: DashboardParams }) {
   return (
-    <nav aria-label="Chart period" className="flex gap-2">
+    <nav aria-label="Period" className="flex gap-2">
       {RANGES.map((range) => (
-        <Link
+        <LinkButton
           key={range}
-          href={`/?range=${range}`}
+          href={dashboardHref({ ...params, range, page: 1 })}
           scroll={false}
-          aria-current={range === selected ? "true" : undefined}
-          className={buttonVariants({
-            variant: "outline",
-            className:
-              "text-muted-foreground aria-[current]:border-gold aria-[current]:text-gold",
-          })}
+          aria-current={range === params.range ? "true" : undefined}
+          variant="outline"
+          className="text-muted-foreground aria-[current]:border-gold aria-[current]:text-gold"
         >
           {RANGE_LABELS[range]}
-        </Link>
+        </LinkButton>
       ))}
     </nav>
   );

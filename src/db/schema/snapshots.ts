@@ -1,15 +1,13 @@
 import {
   bigint,
-  numeric,
+  integer,
   pgTable,
   timestamp,
   unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { tradingAccounts } from "./accounts";
-
-// Exact decimal. Drizzle returns these as strings to avoid float rounding.
-const money = (name: string) => numeric(name, { precision: 18, scale: 2 });
+import { money } from "./columns";
 
 export const accountSnapshots = pgTable(
   "account_snapshots",
@@ -30,6 +28,8 @@ export const accountSnapshots = pgTable(
     receivedAt: timestamp("received_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    // When the EA said it would report next. Used to tell if MT4 is offline.
+    nextReadingSeconds: integer("next_reading_seconds").notNull().default(1800),
   },
   (table) => [
     // Makes EA retries safe, and serves "latest snapshot" lookups.

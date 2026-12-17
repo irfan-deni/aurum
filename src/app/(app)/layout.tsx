@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { LinkButton } from "@/components/link-button";
+import { Button } from "@/components/ui/button";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -13,12 +14,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           Aurum
         </Link>
         <nav aria-label="Main" className="flex items-center">
-          <Link
-            href="/accounts"
-            className={buttonVariants({ variant: "ghost" })}
-          >
+          <LinkButton href="/accounts" variant="ghost">
             Accounts
-          </Link>
+          </LinkButton>
           <form action={signOut}>
             <Button type="submit" variant="ghost">
               Sign out

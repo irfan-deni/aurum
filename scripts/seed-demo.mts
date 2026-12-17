@@ -31,7 +31,12 @@ function createRandom(seed: number) {
   };
 }
 
-type Position = { side: 1 | -1; lots: number; entry: number; hoursLeft: number };
+type Position = {
+  side: 1 | -1;
+  lots: number;
+  entry: number;
+  hoursLeft: number;
+};
 
 function generateSnapshots() {
   const random = createRandom(42);
