@@ -22,6 +22,20 @@
       "when": 1797516717657,
       "tag": "0002_mvp_monitoring",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797519311791,
+      "tag": "0003_mt4_account_owner",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797519425439,
+      "tag": "0004_wealth",
+      "breakpoints": true
     }
   ]
 }

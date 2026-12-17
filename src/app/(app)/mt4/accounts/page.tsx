@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Card, CardContent } from "@/components/ui/card";
-import { listAccounts } from "@/db/queries/accounts";
+import { listAccounts } from "@/db/queries/mt4-accounts";
 import { formatDateTime } from "@/lib/format";
 import { ModeBadge } from "../_components/mode-badge";
 import { AddAccountForm } from "./add-account-form";
 import { TokenControls } from "./token-controls";
 
-export const metadata: Metadata = { title: "Accounts | Aurum" };
+export const metadata: Metadata = { title: "MT4 accounts | Aurum" };
 
 export default async function AccountsPage() {
   const accounts = await listAccounts();

@@ -18,7 +18,7 @@ export default function ErrorPage({
   return (
     <EmptyState
       title="The page could not be loaded"
-      text="This site only displays information. Your trades in MT4 are not affected."
+      text="Your saved entries and your trades in MT4 are not affected."
     >
       <Button variant="outline" onClick={() => retry()}>
         Try again

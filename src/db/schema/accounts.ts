@@ -15,6 +15,9 @@ export const tradingAccounts = pgTable(
   "trading_accounts",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    // Owner: an id from neon_auth.user. No foreign key, because Neon manages
+    // that schema.
+    userId: uuid("user_id").notNull(),
     label: text("label").notNull(),
     broker: text("broker").notNull(),
     server: text("server").notNull(),
@@ -32,7 +35,9 @@ export const tradingAccounts = pgTable(
       .$onUpdate(() => new Date()),
   },
   (table) => [
-    unique("trading_accounts_server_login_unique").on(
+    // Per user, so adding an account never reveals that someone else has it.
+    unique("trading_accounts_user_server_login_unique").on(
+      table.userId,
       table.server,
       table.login,
     ),

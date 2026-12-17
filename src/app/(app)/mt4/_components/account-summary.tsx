@@ -1,6 +1,6 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import type { Dashboard } from "@/db/queries/dashboard";
+import type { Dashboard } from "@/db/queries/mt4-dashboard";
 import { formatMoney, formatPercent } from "@/lib/format";
 
 type Props = {

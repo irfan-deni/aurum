@@ -1,4 +1,5 @@
-// Fills the dev database with one fake MT4 account. Run with: npm run db:seed
+// Gives one user a fake MT4 account in the dev database.
+// Run with: npm run db:seed -- you@example.com
 import { neon } from "@neondatabase/serverless";
 import nextEnv from "@next/env";
 
@@ -87,19 +88,31 @@ function generateSnapshots() {
   });
 }
 
+const email = process.argv[2];
+if (!email) {
+  console.error("Usage: npm run db:seed -- you@example.com");
+  process.exit(1);
+}
+
 const sql = neon(url);
+const [user] =
+  await sql`SELECT id FROM neon_auth."user" WHERE lower(email) = lower(${email})`;
+if (!user) {
+  console.error("No Aurum user has that email on the dev database.");
+  process.exit(1);
+}
 const snapshots = generateSnapshots();
 
 // One transaction: the demo account is either fully replaced or left as it was.
 await sql.transaction([
   sql`
-    INSERT INTO trading_accounts (label, broker, server, login, mode, currency)
-    VALUES ('Demo gold account', 'Example Broker', ${SERVER}, ${LOGIN}, 'demo', 'USD')
-    ON CONFLICT (server, login) DO NOTHING
+    INSERT INTO trading_accounts (user_id, label, broker, server, login, mode, currency)
+    VALUES (${user.id}, 'Demo gold account', 'Example Broker', ${SERVER}, ${LOGIN}, 'demo', 'USD')
+    ON CONFLICT (user_id, server, login) DO NOTHING
   `,
   sql`
     DELETE FROM account_snapshots USING trading_accounts a
-    WHERE account_id = a.id AND a.server = ${SERVER} AND a.login = ${LOGIN}
+    WHERE account_id = a.id AND a.user_id = ${user.id} AND a.server = ${SERVER} AND a.login = ${LOGIN}
   `,
   sql`
     INSERT INTO account_snapshots
@@ -110,7 +123,7 @@ await sql.transaction([
         balance numeric, equity numeric, margin numeric,
         free_margin numeric, captured_at timestamptz
       )
-    WHERE a.server = ${SERVER} AND a.login = ${LOGIN}
+    WHERE a.user_id = ${user.id} AND a.server = ${SERVER} AND a.login = ${LOGIN}
   `,
 ]);
 

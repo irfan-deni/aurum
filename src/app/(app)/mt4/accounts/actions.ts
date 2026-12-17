@@ -2,7 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { createAccount, issueToken, revokeToken } from "@/db/queries/accounts";
+import {
+  createAccount,
+  issueToken,
+  revokeToken,
+} from "@/db/queries/mt4-accounts";
 import { requireUser } from "@/lib/auth/require-user";
 
 const required = z.string().trim().min(1).max(128);
@@ -61,7 +65,7 @@ export async function addAccount(
       errors: { form: "That account number and server are already added." },
     };
   }
-  revalidatePath("/accounts");
+  revalidatePath("/mt4/accounts");
   return { added: input.data.label };
 }
 
@@ -69,12 +73,12 @@ export async function addAccount(
 export async function createEaToken(accountId: string) {
   await requireUser();
   const token = await issueToken(z.uuid().parse(accountId));
-  revalidatePath("/accounts");
+  revalidatePath("/mt4/accounts");
   return token;
 }
 
 export async function revokeEaToken(accountId: string) {
   await requireUser();
   await revokeToken(z.uuid().parse(accountId));
-  revalidatePath("/accounts");
+  revalidatePath("/mt4/accounts");
 }

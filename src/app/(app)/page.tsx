@@ -1,175 +1,190 @@
-import { TriangleAlert } from "lucide-react";
+import { Check } from "lucide-react";
+import type { Metadata } from "next";
 import { LinkButton } from "@/components/link-button";
 import { Card, CardContent } from "@/components/ui/card";
-import { getDashboard } from "@/db/queries/dashboard";
-import {
-  dashboardHref,
-  parseDashboardParams,
-  RANGE_LABELS,
-} from "@/lib/dashboard-params";
-import { formatDateTime } from "@/lib/format";
-import { AccountSummary } from "./_components/account-summary";
-import { AccountSwitcher } from "./_components/account-switcher";
-import { AutoRefresh } from "./_components/auto-refresh";
-import { EmptyState } from "./_components/empty-state";
-import { EquityChart } from "./_components/equity-chart";
-import { ModeBadge } from "./_components/mode-badge";
+import { getPortfolio, type Portfolio } from "@/db/queries/wealth";
+import { formatMoney } from "@/lib/format";
+import { CATEGORY_LABELS } from "@/lib/wealth/options";
+import { splitByCategory } from "@/lib/wealth/portfolio";
+import { PlatformCard } from "./_components/platform-card";
 import { Profit } from "./_components/profit";
-import { RangePicker } from "./_components/range-picker";
-import { ClosedTrades, OpenPositions } from "./_components/trade-lists";
 
-export default async function DashboardPage({ searchParams }: PageProps<"/">) {
-  const params = parseDashboardParams(await searchParams);
-  const dashboard = await getDashboard(params);
+export const metadata: Metadata = { title: "Overview | Aurum" };
 
-  if (!dashboard) {
-    return (
-      <EmptyState
-        title="No account yet"
-        text="Add an MT4 account to start seeing its figures here."
-      >
-        <LinkButton href="/accounts">Add account</LinkButton>
-      </EmptyState>
-    );
-  }
+export default async function OverviewPage() {
+  const portfolio = await getPortfolio();
+  if (!portfolio.hasTransactions) return <FirstSteps portfolio={portfolio} />;
 
-  const { accounts, account, latest, positions, points, trades } = dashboard;
-  const { currency } = account;
+  const figures = [
+    ["Money put in", formatMoney(portfolio.putIn, "MYR")],
+    ["Money taken out", formatMoney(portfolio.takenOut, "MYR")],
+    [
+      "Total profit",
+      <Profit key="profit" value={portfolio.profit} currency="MYR" />,
+    ],
+  ] as const;
 
   return (
     <>
-      <AutoRefresh />
-      <AccountSwitcher
-        accounts={accounts}
-        selectedId={account.id}
-        params={params}
-      />
-
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-xl font-semibold">{account.label}</h1>
-            <ModeBadge mode={account.mode} />
-          </div>
-          <p className="text-sm text-muted-foreground">{account.broker}</p>
-        </div>
-        {latest && (
-          <p className="text-sm text-muted-foreground">
-            Last reading {formatDateTime(latest.capturedAt)} (Malaysia)
+      <Card
+        role="region"
+        aria-label="Net worth"
+        className="text-base sm:[--card-spacing:--spacing(6)]"
+      >
+        <CardContent>
+          <h1 className="text-sm text-muted-foreground">Net worth</h1>
+          <p className="mt-1 text-4xl font-semibold tracking-tight sm:text-5xl">
+            {formatMoney(portfolio.netWorth, "MYR")}
           </p>
-        )}
+          <dl className="mt-6 grid grid-cols-2 gap-x-4 gap-y-5 border-t pt-5 sm:grid-cols-3">
+            {figures.map(([name, value]) => (
+              <div key={name}>
+                <dt className="text-sm text-muted-foreground">{name}</dt>
+                <dd className="mt-1 text-lg font-medium">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+
+      <div className="flex flex-wrap gap-2">
+        <LinkButton href="/journal/new">Add entry</LinkButton>
+        <LinkButton href="/holdings/values" variant="outline">
+          Update values
+        </LinkButton>
       </div>
 
-      {!latest ? (
-        <EmptyState
-          title="No readings yet"
-          text="Figures will appear here after MT4 sends its first reading."
-        >
-          <LinkButton href="/accounts" variant="outline">
-            Connect MT4
-          </LinkButton>
-        </EmptyState>
-      ) : (
-        <>
-          {latest.isOverdue && (
-            <div
-              role="status"
-              className="flex gap-3 rounded-xl border border-input bg-card p-4"
-            >
-              <TriangleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-              <p>
-                <span className="font-medium">MT4 is offline.</span> These
-                figures are from {formatDateTime(latest.capturedAt)} and may
-                have changed. Check MT4 directly.
-              </p>
-            </div>
-          )}
+      <CategorySplit portfolio={portfolio} />
 
-          <AccountSummary latest={latest} currency={currency} />
-
-          <section
-            aria-labelledby="positions-heading"
-            className="flex flex-col gap-3"
-          >
-            <h2 id="positions-heading" className="text-lg font-semibold">
-              Open positions
-            </h2>
-            <OpenPositions positions={positions} currency={currency} />
-          </section>
-
-          <section
-            aria-labelledby="history-heading"
-            className="flex flex-col gap-4"
-          >
-            <h2 id="history-heading" className="text-lg font-semibold">
-              History
-            </h2>
-            <RangePicker params={params} />
-
-            <Card className="sm:[--card-spacing:--spacing(6)]">
-              <CardContent>
-                <EquityChart
-                  points={points}
-                  currency={currency}
-                  range={params.range}
-                />
-              </CardContent>
-            </Card>
-
-            <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-4">
-              <h3 className="font-semibold">Closed trades</h3>
-              <p className="text-muted-foreground">
-                <span className="font-medium">
-                  <Profit
-                    value={dashboard.realisedProfit}
-                    currency={currency}
-                  />
-                </span>{" "}
-                from {dashboard.tradeCount}{" "}
-                {dashboard.tradeCount === 1 ? "trade" : "trades"} in{" "}
-                {RANGE_LABELS[params.range]}
-              </p>
-            </div>
-            <ClosedTrades trades={trades} currency={currency} />
-            {dashboard.pageCount > 1 && (
-              <nav
-                aria-label="Closed trades pages"
-                className="flex items-center justify-between gap-4 text-sm"
-              >
-                <PageLink
-                  label="Newer"
-                  href={
-                    params.page > 1
-                      ? dashboardHref({ ...params, page: params.page - 1 })
-                      : undefined
-                  }
-                />
-                <span className="text-muted-foreground">
-                  Page {params.page} of {dashboard.pageCount}
-                </span>
-                <PageLink
-                  label="Older"
-                  href={
-                    params.page < dashboard.pageCount
-                      ? dashboardHref({ ...params, page: params.page + 1 })
-                      : undefined
-                  }
-                />
-              </nav>
-            )}
-          </section>
-        </>
-      )}
+      <section aria-labelledby="platforms" className="flex flex-col gap-3">
+        <h2 id="platforms" className="text-lg font-semibold">
+          By platform
+        </h2>
+        {portfolio.accounts.map((account) => (
+          <PlatformCard key={account.id} account={account} />
+        ))}
+        <p className="text-sm text-muted-foreground">
+          MT4 accounts are not part of these totals.
+        </p>
+      </section>
     </>
   );
 }
 
-function PageLink({ label, href }: { label: string; href?: string }) {
-  // Keeps its space when there is no page, so the row does not shift.
-  if (!href) return <span className="w-20" />;
+function CategorySplit({ portfolio }: { portfolio: Portfolio }) {
+  const split = splitByCategory(
+    portfolio.accounts.flatMap((account) => [
+      { name: "Cash", value: account.cash },
+      ...account.holdings.map((h) => ({
+        name: CATEGORY_LABELS[h.category],
+        value: h.value,
+      })),
+    ]),
+  );
+  if (split.length === 0) return null;
   return (
-    <LinkButton href={href} variant="outline" scroll={false} className="w-20">
-      {label}
-    </LinkButton>
+    <section aria-labelledby="split" className="flex flex-col gap-3">
+      <h2 id="split" className="text-lg font-semibold">
+        What you own
+      </h2>
+      <Card>
+        <CardContent>
+          <ul className="flex flex-col gap-4 text-base">
+            {split.map(({ name, value, percent }) => (
+              <li key={name}>
+                <p className="flex flex-wrap justify-between gap-x-4">
+                  <span className="font-medium">{name}</span>
+                  <span>
+                    {formatMoney(value, "MYR")}{" "}
+                    <span className="inline-block w-14 text-right text-muted-foreground">
+                      {percent}%
+                    </span>
+                  </span>
+                </p>
+                <div aria-hidden className="mt-2 h-2 rounded-r-sm bg-muted">
+                  <div
+                    className="h-full min-w-0.5 rounded-r-sm bg-(--series-equity)"
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+    </section>
+  );
+}
+
+function FirstSteps({ portfolio }: { portfolio: Portfolio }) {
+  const hasPlatform = portfolio.accounts.length > 0;
+  const hasHolding = portfolio.accounts.some((a) => a.holdings.length > 0);
+  const steps = [
+    {
+      title: "Add a platform",
+      text: "Where the money is, such as Luno, ASNB or your bank.",
+      done: hasPlatform,
+      href: "/holdings/new-platform",
+      ready: true,
+    },
+    {
+      title: "Add a holding",
+      text: "What you own there, such as Bitcoin, gold or ASB. Skip this for plain cash.",
+      done: hasHolding,
+      href: "/holdings/new",
+      ready: hasPlatform,
+    },
+    {
+      title: "Add your first entry",
+      text: "What you paid for a holding, or the cash you have in the bank.",
+      done: false,
+      href: "/journal/new",
+      ready: hasPlatform,
+    },
+  ];
+  const next = steps.find((step) => !step.done);
+
+  return (
+    <>
+      <div>
+        <h1 className="text-xl font-semibold">Set up your overview</h1>
+        <p className="text-muted-foreground">
+          Each login sees only its own entries.
+        </p>
+      </div>
+      <Card>
+        <CardContent>
+          <ol className="divide-y text-base">
+            {steps.map((step, index) => (
+              <li
+                key={step.title}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 py-4 first:pt-0 last:pb-0"
+              >
+                <div>
+                  <h2 className="font-semibold">
+                    {index + 1}. {step.title}
+                  </h2>
+                  <p className="text-muted-foreground">{step.text}</p>
+                </div>
+                {step.done ? (
+                  <p className="flex items-center gap-2 font-medium">
+                    <Check aria-hidden className="size-5" /> Done
+                  </p>
+                ) : (
+                  step.ready && (
+                    <LinkButton
+                      href={step.href}
+                      variant={step === next ? "default" : "outline"}
+                    >
+                      {step.title}
+                    </LinkButton>
+                  )
+                )}
+              </li>
+            ))}
+          </ol>
+        </CardContent>
+      </Card>
+    </>
   );
 }

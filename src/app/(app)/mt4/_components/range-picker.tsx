@@ -4,7 +4,7 @@ import {
   RANGE_LABELS,
   RANGES,
   type DashboardParams,
-} from "@/lib/dashboard-params";
+} from "@/lib/mt4/dashboard-params";
 
 export function RangePicker({ params }: { params: DashboardParams }) {
   return (

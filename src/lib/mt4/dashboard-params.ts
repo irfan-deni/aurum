@@ -25,5 +25,5 @@ export function dashboardHref({ account, range, page }: DashboardParams) {
   const query = new URLSearchParams({ range });
   if (account) query.set("account", account);
   if (page > 1) query.set("page", String(page));
-  return `/?${query}`;
+  return `/mt4?${query}`;
 }

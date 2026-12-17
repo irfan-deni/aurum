@@ -8,9 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { Dashboard } from "@/db/queries/dashboard";
+import type { Dashboard } from "@/db/queries/mt4-dashboard";
 import { formatDateTime, formatPrice } from "@/lib/format";
-import { Profit } from "./profit";
+import { Profit } from "../../_components/profit";
 
 type Column<Row> = {
   name: string;

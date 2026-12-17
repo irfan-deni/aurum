@@ -10,7 +10,7 @@ import {
   tradingAccounts,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth/require-user";
-import type { DashboardParams, Range } from "@/lib/dashboard-params";
+import type { DashboardParams, Range } from "@/lib/mt4/dashboard-params";
 
 const TRADES_PER_PAGE = 10;
 
@@ -34,7 +34,7 @@ export async function getDashboard({
   range,
   page,
 }: DashboardParams) {
-  await requireUser();
+  const user = await requireUser();
 
   const accounts = await db
     .select({
@@ -45,6 +45,7 @@ export async function getDashboard({
       mode: tradingAccounts.mode,
     })
     .from(tradingAccounts)
+    .where(eq(tradingAccounts.userId, user.id))
     .orderBy(asc(tradingAccounts.createdAt), asc(tradingAccounts.id));
 
   const account = accounts.find((a) => a.id === id) ?? accounts[0];

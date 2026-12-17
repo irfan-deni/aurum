@@ -1,6 +1,9 @@
 import { LinkButton } from "@/components/link-button";
-import type { Dashboard } from "@/db/queries/dashboard";
-import { dashboardHref, type DashboardParams } from "@/lib/dashboard-params";
+import type { Dashboard } from "@/db/queries/mt4-dashboard";
+import {
+  dashboardHref,
+  type DashboardParams,
+} from "@/lib/mt4/dashboard-params";
 import { ModeBadge } from "./mode-badge";
 
 export function AccountSwitcher({

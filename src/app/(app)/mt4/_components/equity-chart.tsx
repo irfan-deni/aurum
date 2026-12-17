@@ -15,7 +15,7 @@ import {
   formatDay,
   formatMoney,
 } from "@/lib/format";
-import type { Range } from "@/lib/dashboard-params";
+import type { Range } from "@/lib/mt4/dashboard-params";
 
 type Point = { capturedAt: Date; equity: string; balance: string };
 

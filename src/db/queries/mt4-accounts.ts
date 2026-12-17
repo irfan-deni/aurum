@@ -6,8 +6,14 @@ import { eaTokens, tradingAccounts } from "@/db/schema";
 import { requireUser } from "@/lib/auth/require-user";
 import { createToken, hashToken } from "@/lib/mt4/token";
 
+// Thrown when an id is missing or belongs to someone else; the two look alike.
+const notFound = () => new Error("Account not found");
+
+const ownedBy = (userId: string, accountId: string) =>
+  and(eq(tradingAccounts.id, accountId), eq(tradingAccounts.userId, userId));
+
 export async function listAccounts() {
-  await requireUser();
+  const user = await requireUser();
   return db
     .select({
       id: tradingAccounts.id,
@@ -28,6 +34,7 @@ export async function listAccounts() {
         isNull(eaTokens.revokedAt),
       ),
     )
+    .where(eq(tradingAccounts.userId, user.id))
     .orderBy(asc(tradingAccounts.createdAt), asc(tradingAccounts.id));
 }
 
@@ -40,13 +47,22 @@ export async function createAccount(
     "label" | "broker" | "server" | "login" | "mode" | "currency"
   >,
 ) {
-  await requireUser();
+  const user = await requireUser();
   const created = await db
     .insert(tradingAccounts)
-    .values(values)
+    .values({ ...values, userId: user.id })
     .onConflictDoNothing()
     .returning({ id: tradingAccounts.id });
   return created.length > 0;
+}
+
+async function requireOwnAccount(accountId: string) {
+  const user = await requireUser();
+  const [account] = await db
+    .select({ id: tradingAccounts.id })
+    .from(tradingAccounts)
+    .where(ownedBy(user.id, accountId));
+  if (!account) throw notFound();
 }
 
 const revokeActive = (accountId: string) =>
@@ -57,7 +73,7 @@ const revokeActive = (accountId: string) =>
 
 // Replaces any working token. The return value is the only copy of the new one.
 export async function issueToken(accountId: string) {
-  await requireUser();
+  await requireOwnAccount(accountId);
   const token = createToken();
   await db.batch([
     revokeActive(accountId),
@@ -67,6 +83,6 @@ export async function issueToken(accountId: string) {
 }
 
 export async function revokeToken(accountId: string) {
-  await requireUser();
+  await requireOwnAccount(accountId);
   await revokeActive(accountId);
 }

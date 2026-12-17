@@ -1,0 +1,101 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Card, CardContent } from "@/components/ui/card";
+import type { PortfolioAccount, PortfolioHolding } from "@/db/queries/wealth";
+import {
+  formatDate,
+  formatMoney,
+  formatQuantity,
+  formatUnitPrice,
+} from "@/lib/format";
+import { PLATFORM_LABELS } from "@/lib/wealth/options";
+import { Profit } from "./profit";
+
+const isZero = (value: string) => Number(value) === 0;
+
+function priceNote(holding: PortfolioHolding) {
+  const { latestValuation: latest, tracking, quantity, unitLabel } = holding;
+  if (tracking === "value") {
+    return latest
+      ? `Value entered ${formatDate(latest.date)}`
+      : "No value entered yet, shown at cost";
+  }
+  if (isZero(quantity)) return "None held";
+  const held = `${formatQuantity(quantity)} ${unitLabel ?? "units"}`;
+  return latest
+    ? `${held} at ${formatUnitPrice(latest.value)} on ${formatDate(latest.date)}`
+    : `${held}. No price entered yet, shown at cost`;
+}
+
+// One platform with its cash and holdings.
+export function PlatformCard({
+  account,
+  children,
+}: {
+  account: PortfolioAccount;
+  children?: ReactNode;
+}) {
+  const cash = Number(account.cash); // only for the sign
+  const showCash = cash !== 0 || account.holdings.length === 0;
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-1">
+        <h3 className="text-base font-semibold">{account.name}</h3>
+        {account.name !== PLATFORM_LABELS[account.platform] && (
+          <p className="text-muted-foreground">
+            {PLATFORM_LABELS[account.platform]}
+          </p>
+        )}
+        <ul className="divide-y">
+          {account.holdings.map((holding) => (
+            <li
+              key={holding.id}
+              className="relative flex items-start justify-between gap-4 py-3"
+            >
+              <div className="min-w-0">
+                <Link
+                  href={`/holdings/${holding.id}`}
+                  className="text-base font-medium break-words after:absolute after:inset-0 hover:underline"
+                >
+                  {holding.name}
+                </Link>
+                <p className="text-muted-foreground">{priceNote(holding)}</p>
+                {holding.isOld && (
+                  <p className="font-medium">
+                    Over 30 days old. Update it for a correct total.
+                  </p>
+                )}
+              </div>
+              <div className="shrink-0 text-right">
+                <p className="text-base font-medium">
+                  {formatMoney(holding.value, "MYR")}
+                </p>
+                {holding.latestValuation && !isZero(holding.value) && (
+                  <p>
+                    <Profit value={holding.profit} currency="MYR" />
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+          {showCash && (
+            <li className="flex items-start justify-between gap-4 py-3 last:pb-0">
+              <div>
+                <p className="text-base">Cash</p>
+                {cash < 0 && (
+                  <p className="font-medium">
+                    Below zero. A deposit may be missing from the journal.
+                  </p>
+                )}
+              </div>
+              <p className="shrink-0 text-base">
+                {formatMoney(account.cash, "MYR")}
+              </p>
+            </li>
+          )}
+        </ul>
+        {children}
+      </CardContent>
+    </Card>
+  );
+}
