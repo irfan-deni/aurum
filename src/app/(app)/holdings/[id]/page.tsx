@@ -31,9 +31,11 @@ export default async function HoldingPage({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <LinkButton href={`/journal/new?holding=${holding.id}`}>
-          Add entry
-        </LinkButton>
+        {!holding.lunoAsset && (
+          <LinkButton href={`/journal/new?holding=${holding.id}`}>
+            Add entry
+          </LinkButton>
+        )}
         {!holding.priceSource && (
           <LinkButton href="/holdings/values" variant="outline">
             Update value

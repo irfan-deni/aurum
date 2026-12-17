@@ -43,6 +43,13 @@
       "when": 1797529701912,
       "tag": "0005_market_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797530052909,
+      "tag": "0006_luno",
+      "breakpoints": true
     }
   ]
 }

@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { listTransactions, type JournalRow } from "@/db/queries/wealth";
 import { formatDate, formatMoney, formatQuantity } from "@/lib/format";
 import { isId } from "@/lib/wealth/input";
-import { TRANSACTION_LABELS } from "@/lib/wealth/options";
+import { entryLabel } from "@/lib/wealth/options";
 import { EmptyState } from "../_components/empty-state";
 
 export const metadata: Metadata = { title: "Journal | Aurum" };
@@ -112,11 +112,14 @@ function Entry({ row }: { row: JournalRow }) {
   const quantity = row.quantity
     ? ` ${formatQuantity(row.quantity)} ${row.unitLabel ?? "units"}`
     : "";
+  // A fee charged on its own has no other amount.
+  const isFee = row.type === "withdrawal" && Number(row.amount) === 0;
   const details = [
     formatDate(row.date),
     row.holdingName ? row.accountName : null,
-    Number(row.fee) > 0 ? `fee ${formatMoney(row.fee, "MYR")}` : null,
-    row.external
+    Number(row.fee) > 0 && !isFee ? `fee ${formatMoney(row.fee, "MYR")}` : null,
+    row.source === "luno" ? "imported" : null,
+    row.external && Number(row.amount) > 0
       ? row.type === "buy"
         ? "paid with new money"
         : "money taken out"
@@ -129,7 +132,7 @@ function Entry({ row }: { row: JournalRow }) {
           href={`/journal/${row.id}`}
           className="text-base font-medium break-words after:absolute after:inset-0 hover:underline"
         >
-          {TRANSACTION_LABELS[row.type]}
+          {entryLabel(row.type, row.amount)}
           {quantity}
           {row.holdingName ? `, ${row.holdingName}` : `, ${row.accountName}`}
         </Link>
@@ -139,7 +142,7 @@ function Entry({ row }: { row: JournalRow }) {
         )}
       </div>
       <p className="shrink-0 text-base font-medium">
-        {formatMoney(row.amount, "MYR")}
+        {formatMoney(isFee ? row.fee : row.amount, "MYR")}
       </p>
     </li>
   );

@@ -1,9 +1,14 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import type { PortfolioAccount, PortfolioHolding } from "@/db/queries/wealth";
+import type {
+  LunoStatus,
+  PortfolioAccount,
+  PortfolioHolding,
+} from "@/db/queries/wealth";
 import {
   formatDate,
+  formatDateTime,
   formatMoney,
   formatQuantity,
   formatUnitPrice,
@@ -33,6 +38,34 @@ function priceNote(holding: PortfolioHolding) {
     : `${held}. No price entered yet, shown at cost`;
 }
 
+function LunoNote({ luno }: { luno: LunoStatus }) {
+  const attention = luno.problem
+    ? "The last sync did not work."
+    : luno.toCheck > 0
+      ? `${luno.toCheck} ${luno.toCheck === 1 ? "transaction needs" : "transactions need"} checking.`
+      : luno.differences.length > 0
+        ? "Totals do not match Luno."
+        : null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4">
+      <p className="text-muted-foreground">
+        {luno.syncedAt
+          ? `Synced ${formatDateTime(luno.syncedAt)}`
+          : "Not synced yet"}
+        {attention && (
+          <span className="block font-medium text-foreground">{attention}</span>
+        )}
+      </p>
+      <Link
+        href="/holdings/luno"
+        className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+      >
+        Luno sync
+      </Link>
+    </div>
+  );
+}
+
 // One platform with its cash and holdings.
 export function PlatformCard({
   account,
@@ -52,6 +85,7 @@ export function PlatformCard({
             {PLATFORM_LABELS[account.platform]}
           </p>
         )}
+        {account.luno && <LunoNote luno={account.luno} />}
         <ul className="divide-y">
           {account.holdings.map((holding) => (
             <li

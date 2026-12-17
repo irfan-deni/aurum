@@ -6,6 +6,7 @@ import { getPortfolio, type Portfolio } from "@/db/queries/wealth";
 import { formatMoney } from "@/lib/format";
 import { CATEGORY_LABELS } from "@/lib/wealth/options";
 import { splitByCategory } from "@/lib/wealth/portfolio";
+import { LunoAutoSync } from "./_components/luno-auto-sync";
 import { PlatformCard } from "./_components/platform-card";
 import { Profit } from "./_components/profit";
 
@@ -13,7 +14,16 @@ export const metadata: Metadata = { title: "Overview | Aurum" };
 
 export default async function OverviewPage() {
   const portfolio = await getPortfolio();
-  if (!portfolio.hasTransactions) return <FirstSteps portfolio={portfolio} />;
+  const luno = portfolio.accounts.find((account) => account.luno)?.luno;
+  const autoSync = luno && <LunoAutoSync isDue={luno.isDue} />;
+  if (!portfolio.hasTransactions) {
+    return (
+      <>
+        {autoSync}
+        <FirstSteps portfolio={portfolio} />
+      </>
+    );
+  }
 
   const figures = [
     ["Money put in", formatMoney(portfolio.putIn, "MYR")],
@@ -53,6 +63,7 @@ export default async function OverviewPage() {
           Update values
         </LinkButton>
       </div>
+      {autoSync}
 
       <CategorySplit portfolio={portfolio} />
 

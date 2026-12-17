@@ -56,6 +56,12 @@ export const TRANSACTION_LABELS: Record<TransactionType, string> = {
   income: "Income",
 };
 
+// Luno sync can add free coins, and fees charged on their own.
+export function entryLabel(type: TransactionType, amount: string) {
+  if (Number(amount) > 0) return TRANSACTION_LABELS[type];
+  return type === "buy" ? "Reward" : type === "withdrawal" ? "Fee" : "Entry";
+}
+
 export type Tracking = "units" | "value";
 
 // Wahed and ASNB show one total rather than a price people look up.

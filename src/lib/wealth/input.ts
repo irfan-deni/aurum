@@ -98,6 +98,27 @@ export const holdingEditInput = z
   .transform(checkZakat);
 export type HoldingEditInput = z.infer<typeof holdingEditInput>;
 
+export const notesInput = z.object({
+  notes: emptyToNull.pipe(
+    z.string().max(1000, "Use 1,000 characters or fewer.").nullable(),
+  ),
+});
+
+const keyPart = z
+  .string()
+  .trim()
+  .regex(/^[\w-]{4,200}$/, "Copy this exactly as Luno shows it.");
+export const lunoKeyInput = z.object({
+  id: keyPart,
+  secret: keyPart,
+  isReadOnly: z.literal("yes", "Confirm that the key is read-only."),
+});
+
+export const lunoValueInput = z.object({
+  reference: z.string().min(1).max(250),
+  value: ringgit,
+});
+
 export const transactionInput = z
   .object({
     type: z.enum(TRANSACTION_TYPES, "Choose a type."),

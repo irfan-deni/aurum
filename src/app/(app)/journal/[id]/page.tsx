@@ -2,10 +2,19 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeleteButton } from "@/components/delete-button";
 import { getPortfolio, getTransaction } from "@/db/queries/wealth";
-import { todayInMalaysia, trimZeros } from "@/lib/format";
+import {
+  formatDate,
+  formatMoney,
+  formatQuantity,
+  todayInMalaysia,
+  trimZeros,
+} from "@/lib/format";
 import { isId } from "@/lib/wealth/input";
-import { editEntry, removeEntry } from "../actions";
+import { editEntry, editNotes, removeEntry } from "../actions";
 import { EntryForm } from "../entry-form";
+import { NotesForm } from "./notes-form";
+import { entryLabel } from "@/lib/wealth/options";
+import { Card, CardContent } from "@/components/ui/card";
 import { entryPlatforms } from "../entry-platforms";
 
 export const metadata: Metadata = { title: "Edit entry | Aurum" };
@@ -20,6 +29,55 @@ export default async function EntryPage({
     getPortfolio(),
   ]);
   if (!entry) notFound();
+
+  if (entry.isLocked) {
+    const holding = portfolio.accounts
+      .flatMap((account) => account.holdings)
+      .find((h) => h.id === entry.holdingId);
+    const figures = [
+      ["Date", formatDate(entry.date)],
+      ...(entry.quantity && holding
+        ? [
+            [
+              "Quantity",
+              `${formatQuantity(entry.quantity)} ${holding.unitLabel ?? ""}`,
+            ],
+          ]
+        : []),
+      ["Amount", formatMoney(entry.amount, "MYR")],
+      ["Fee", formatMoney(entry.fee, "MYR")],
+    ];
+    return (
+      <>
+        <div>
+          <h1 className="text-xl font-semibold">
+            {entryLabel(entry.type, entry.amount)}
+            {holding && `, ${holding.name}`}
+          </h1>
+          <p className="text-muted-foreground">
+            Imported from Luno, so only the notes can be changed.
+          </p>
+        </div>
+        <Card>
+          <CardContent>
+            <dl className="grid grid-cols-2 gap-4 text-base sm:grid-cols-4">
+              {figures.map(([name, value]) => (
+                <div key={name}>
+                  <dt className="text-sm text-muted-foreground">{name}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </CardContent>
+        </Card>
+        <NotesForm
+          action={editNotes.bind(null, entry.id)}
+          notes={entry.notes ?? ""}
+        />
+      </>
+    );
+  }
+
   const isTrade = entry.type === "buy" || entry.type === "sell";
 
   return (
@@ -36,8 +94,8 @@ export default async function EntryPage({
           holdingId: entry.holdingId ?? "",
           date: entry.date,
           quantity: entry.quantity ? trimZeros(entry.quantity) : "",
-          amount: entry.amount,
-          fee: Number(entry.fee) > 0 ? entry.fee : "",
+          amount: trimZeros(entry.amount),
+          fee: Number(entry.fee) > 0 ? trimZeros(entry.fee) : "",
           external: isTrade ? entry.external : undefined,
           notes: entry.notes ?? "",
         }}

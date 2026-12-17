@@ -65,6 +65,8 @@ export const holdings = pgTable(
     unitLabel: text("unit_label"),
     // An automatic price from market_prices, or null when prices are typed.
     priceSource: text("price_source"),
+    // The coin this holds, when Luno sync created it.
+    lunoAsset: text("luno_asset"),
     zakatRule: zakatRule("zakat_rule").notNull(),
     // Only used when zakat_rule is "amount".
     zakatAmount: money("zakat_amount"),
@@ -78,6 +80,10 @@ export const holdings = pgTable(
     }).onDelete("restrict"),
     unique("holdings_id_user_unique").on(table.id, table.userId),
     unique("holdings_id_account_unique").on(table.id, table.accountId),
+    unique("holdings_account_asset_unique").on(
+      table.accountId,
+      table.lunoAsset,
+    ),
     index("holdings_user_idx").on(table.userId),
     check(
       "holdings_price_source_check",
@@ -101,12 +107,15 @@ export const transactions = pgTable(
     type: transactionType("type").notNull(),
     date: date("date", { mode: "string" }).notNull(),
     quantity: precise("quantity"),
-    // RM, before the fee.
-    amount: money("amount").notNull(),
-    fee: money("fee").notNull().default("0"),
+    // RM, before the fee. Luno amounts can have parts of a sen.
+    amount: precise("amount").notNull(),
+    fee: precise("fee").notNull().default("0"),
     // Buy: paid with new money. Sell: proceeds left the account.
     external: boolean("external").notNull().default(false),
     notes: text("notes"),
+    // Set for imported entries: "luno" and Luno's reference.
+    source: text("source", { enum: ["luno"] }),
+    sourceRef: text("source_ref"),
     createdAt: createdAt(),
   },
   (table) => [
@@ -120,6 +129,10 @@ export const transactions = pgTable(
       columns: [table.holdingId, table.accountId],
       foreignColumns: [holdings.id, holdings.accountId],
     }).onDelete("restrict"),
+    unique("transactions_account_source_unique").on(
+      table.accountId,
+      table.sourceRef,
+    ),
     index("transactions_user_date_idx").on(table.userId, table.date.desc()),
     check(
       "transactions_holding_check",
@@ -127,7 +140,7 @@ export const transactions = pgTable(
     ),
     check(
       "transactions_amounts_check",
-      sql`${table.amount} > 0 and ${table.fee} >= 0 and (${table.quantity} is null or ${table.quantity} > 0)`,
+      sql`(${table.amount} > 0 or (${table.amount} = 0 and ${table.source} is not null)) and ${table.fee} >= 0 and (${table.quantity} is null or ${table.quantity} > 0)`,
     ),
   ],
 );

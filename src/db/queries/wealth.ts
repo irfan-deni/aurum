@@ -4,6 +4,7 @@ import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
   holdings,
+  lunoConnections,
   transactions,
   valuations,
   wealthAccounts,
@@ -12,6 +13,7 @@ import {
 import { requireUser } from "@/lib/auth/require-user";
 import { GOLD, sourceUnit, unitMatches } from "@/lib/prices/sources";
 import { daysBetween, formatDate, todayInMalaysia } from "@/lib/format";
+import { compareBalances } from "@/lib/luno/journal";
 import type {
   HoldingEditInput,
   HoldingInput,
@@ -29,6 +31,7 @@ const OLD_PRICE_DAYS = 30;
 // Bank Negara publishes on working days, so a weekend is not a fault.
 const OLD_AUTOMATIC_DAYS = 3;
 const PER_PAGE = 20;
+const SYNC_EVERY_MS = 60 * 60 * 1000;
 
 // A problem the person can fix, shown next to the given form field.
 export type Problem = { field: string; message: string };
@@ -51,7 +54,7 @@ const ledgerColumns = {
 
 export async function getPortfolio() {
   const { id: userId } = await requireUser();
-  const [accountRows, holdingRows, transactionRows, valuationRows] =
+  const [accountRows, holdingRows, transactionRows, valuationRows, [luno]] =
     await db.batch([
       db
         .select()
@@ -78,6 +81,19 @@ export async function getPortfolio() {
         .from(valuations)
         .where(eq(valuations.userId, userId))
         .orderBy(valuations.holdingId, desc(valuations.date)),
+      // Never the key itself.
+      db
+        .select({
+          accountId: lunoConnections.accountId,
+          attemptedAt: lunoConnections.attemptedAt,
+          syncedAt: lunoConnections.syncedAt,
+          problem: lunoConnections.problem,
+          needsRebuild: lunoConnections.needsRebuild,
+          toCheck: lunoConnections.toCheck,
+          balances: lunoConnections.balances,
+        })
+        .from(lunoConnections)
+        .where(eq(lunoConnections.userId, userId)),
     ]);
 
   // Only wait for the price services when something depends on them.
@@ -115,6 +131,33 @@ export async function getPortfolio() {
   });
   const today = todayInMalaysia();
 
+  const lunoStatus = luno && {
+    syncedAt: luno.syncedAt,
+    problem: luno.problem,
+    toCheck: luno.toCheck,
+    isDue:
+      !luno.attemptedAt ||
+      Date.now() - luno.attemptedAt.getTime() > SYNC_EVERY_MS,
+    differences:
+      luno.syncedAt && !luno.needsRebuild
+        ? compareBalances(
+            luno.balances,
+            new Map([
+              ["MYR", summary.cash.get(luno.accountId) ?? "0"],
+              ...holdingRows
+                .filter((h) => h.accountId === luno.accountId && h.lunoAsset)
+                .map(
+                  (h) =>
+                    [
+                      h.lunoAsset!,
+                      summary.holdings.get(h.id)!.quantity,
+                    ] as const,
+                ),
+            ]),
+          )
+        : [],
+  };
+
   return {
     netWorth: summary.netWorth,
     putIn: summary.putIn,
@@ -125,6 +168,8 @@ export async function getPortfolio() {
       id: account.id,
       name: account.name,
       platform: account.platform,
+      // Set when Luno sync fills in this platform.
+      luno: luno?.accountId === account.id ? lunoStatus : null,
       cash: summary.cash.get(account.id) ?? "0.00",
       holdings: holdingRows
         .filter((h) => h.accountId === account.id)
@@ -154,6 +199,7 @@ export async function getPortfolio() {
 }
 export type Portfolio = Awaited<ReturnType<typeof getPortfolio>>;
 export type PortfolioAccount = Portfolio["accounts"][number];
+export type LunoStatus = NonNullable<PortfolioAccount["luno"]>;
 export type PortfolioHolding = PortfolioAccount["holdings"][number];
 
 // Platforms and holdings
@@ -167,6 +213,18 @@ async function ownAccount(userId: string, accountId: string) {
     );
   return row;
 }
+
+// Platforms filled in by Luno sync cannot be changed by hand, or the next sync
+// and the balance check would disagree with them.
+async function isSynced(accountId: string) {
+  const [row] = await db
+    .select({ id: lunoConnections.id })
+    .from(lunoConnections)
+    .where(eq(lunoConnections.accountId, accountId));
+  return Boolean(row);
+}
+const SYNCED =
+  "Luno sync fills in this platform, so it cannot be changed here.";
 
 async function ownHolding(userId: string, holdingId: string) {
   const [row] = await db
@@ -194,6 +252,9 @@ export async function deleteWealthAccount(
 ): Promise<Problem | undefined> {
   const { id: userId } = await requireUser();
   if (!(await ownAccount(userId, accountId))) return;
+  if (await isSynced(accountId)) {
+    return problem("form", "Disconnect Luno first.");
+  }
   const [[held], [entries]] = await db.batch([
     db
       .select({ n: count() })
@@ -244,6 +305,7 @@ export async function createHolding(
   if (!(await ownAccount(userId, values.accountId))) {
     return problem("accountId", "Choose a platform.");
   }
+  if (await isSynced(values.accountId)) return problem("accountId", SYNCED);
   const isUnits = values.tracking === "units";
   const priceSource = isUnits ? values.priceSource : null;
   const checked = await checkPriceSource(
@@ -344,6 +406,7 @@ export async function listTransactions(filter: {
         amount: transactions.amount,
         fee: transactions.fee,
         external: transactions.external,
+        source: transactions.source,
         notes: transactions.notes,
         accountName: wealthAccounts.name,
         holdingName: holdings.name,
@@ -381,7 +444,19 @@ export async function getTransaction(transactionId: string) {
     .where(
       and(eq(transactions.id, transactionId), eq(transactions.userId, userId)),
     );
-  return row ?? null;
+  if (!row) return null;
+  return { ...row, isLocked: await isSynced(row.accountId) };
+}
+
+// Notes can be added to imported entries too.
+export async function saveNotes(transactionId: string, notes: string | null) {
+  const { id: userId } = await requireUser();
+  await db
+    .update(transactions)
+    .set({ notes })
+    .where(
+      and(eq(transactions.id, transactionId), eq(transactions.userId, userId)),
+    );
 }
 
 // The journal of one holding, optionally without one entry.
@@ -411,6 +486,9 @@ export async function saveTransaction(
     : undefined;
   if (existing === null) {
     return problem("form", "This entry no longer exists.");
+  }
+  if (existing && (await isSynced(existing.accountId))) {
+    return problem("form", SYNCED);
   }
 
   const isTrade = values.type === "buy" || values.type === "sell";
@@ -444,6 +522,10 @@ export async function saveTransaction(
     return problem("accountId", "Choose a platform.");
   }
 
+  if (await isSynced(accountId)) {
+    return problem(isTrade ? "holdingId" : "accountId", SYNCED);
+  }
+
   // Moving an entry off a holding must not leave that one oversold either.
   if (existing?.holdingId && existing.holdingId !== holdingId) {
     const left = await holdingLedger(existing.holdingId, transactionId);
@@ -470,6 +552,7 @@ export async function deleteTransaction(
   const { id: userId } = await requireUser();
   const existing = await getTransaction(transactionId);
   if (!existing) return;
+  if (await isSynced(existing.accountId)) return problem("form", SYNCED);
   if (existing.holdingId) {
     const left = await holdingLedger(existing.holdingId, existing.id);
     if (findOversold(left)) {
