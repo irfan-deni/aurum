@@ -69,7 +69,8 @@ export async function editHolding(
   if (!isId(holdingId)) return {};
   const input = holdingEditInput.safeParse(Object.fromEntries(formData));
   if (!input.success) return { errors: fieldErrors(input.error) };
-  await updateHolding(holdingId, input.data);
+  const problem = await updateHolding(holdingId, input.data);
+  if (problem) return { errors: { [problem.field]: problem.message } };
   finish(returnToZakat ? "/zakat" : "/holdings");
 }
 

@@ -15,6 +15,11 @@ export const metadata: Metadata = { title: "Update values | Aurum" };
 export default async function UpdateValuesPage() {
   const { accounts } = await getPortfolio();
   const platforms = accounts
+    .map((account) => ({
+      ...account,
+      // Prices that update by themselves need no typing.
+      holdings: account.holdings.filter((h) => !h.isAutomatic),
+    }))
     .filter((account) => account.holdings.length > 0)
     .map((account) => ({
       id: account.id,
@@ -41,10 +46,10 @@ export default async function UpdateValuesPage() {
   if (platforms.length === 0) {
     return (
       <EmptyState
-        title="Nothing to update yet"
-        text="Add a holding first. Cash is worked out from your journal."
+        title="Nothing to type"
+        text="Automatic prices update by themselves, and cash is worked out from your journal."
       >
-        <LinkButton href="/holdings/new">Add holding</LinkButton>
+        <LinkButton href="/holdings">Back to holdings</LinkButton>
       </EmptyState>
     );
   }

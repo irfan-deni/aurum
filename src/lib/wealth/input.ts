@@ -53,6 +53,14 @@ const zakat = {
   zakatAmount: z.string().optional(),
 };
 
+// Empty means the price is typed. The server checks that the source exists.
+const priceSource = emptyToNull.pipe(
+  z
+    .string()
+    .regex(/^(gold|[A-Z0-9]{2,12}MYR)$/, "Choose a price from the list.")
+    .nullable(),
+);
+
 // The amount only matters, and is only checked, for the "set amount" rule.
 function checkZakat<
   T extends { zakatRule: string; zakatAmount?: string | undefined },
@@ -79,13 +87,14 @@ export const holdingInput = z
     unitLabel: emptyToNull.pipe(
       z.string().max(12, "Use 12 characters or fewer.").nullable(),
     ),
+    priceSource,
     ...zakat,
   })
   .transform(checkZakat);
 export type HoldingInput = z.infer<typeof holdingInput>;
 
 export const holdingEditInput = z
-  .object({ name, ...zakat })
+  .object({ name, priceSource, ...zakat })
   .transform(checkZakat);
 export type HoldingEditInput = z.infer<typeof holdingEditInput>;
 
@@ -149,12 +158,20 @@ export const transactionInput = z
   });
 export type TransactionInput = z.infer<typeof transactionInput>;
 
-export const zakatInput = z.object({
-  nisabSource: z.enum(["gold", "official"], "Choose how to set nisab."),
-  nisabValue: positiveRinggit,
-  nisabDate: pastDate,
-  yearStart: emptyToNull.pipe(pastDate.nullable()),
-});
+const yearStart = emptyToNull.pipe(pastDate.nullable());
+export const zakatInput = z.discriminatedUnion(
+  "nisabSource",
+  [
+    z.object({ nisabSource: z.literal("auto"), yearStart }),
+    z.object({
+      nisabSource: z.enum(["gold", "official"]),
+      nisabValue: positiveRinggit,
+      nisabDate: pastDate,
+      yearStart,
+    }),
+  ],
+  "Choose how to set nisab.",
+);
 export type ZakatInput = z.infer<typeof zakatInput>;
 
 // Shared result of every form action: one message per field, or "form".

@@ -71,7 +71,7 @@ export default async function ZakatPage() {
   ]);
   const estimate = estimateZakat(items, nisab ?? "0");
   const hasOldPrices = portfolio.accounts.some((a) =>
-    a.holdings.some((h) => h.isOld && Number(h.value) > 0),
+    a.holdings.some((h) => h.isOld && !h.isAutomatic && Number(h.value) > 0),
   );
 
   return (
@@ -163,7 +163,7 @@ export default async function ZakatPage() {
                 <>
                   <Sum
                     name={
-                      settings.nisabSource === "gold"
+                      settings.nisabSource !== "official"
                         ? `Nisab: ${NISAB_GRAMS} g × ${rm(settings.nisabValue)}, ${formatDate(settings.nisabDate)}`
                         : `Official nisab, ${formatDate(settings.nisabDate)}`
                     }
@@ -200,7 +200,9 @@ export default async function ZakatPage() {
           ) : (
             daysBetween(settings.nisabDate, today) > OLD_NISAB_DAYS && (
               <p className="font-medium">
-                This nisab figure is over 30 days old. Check it again.
+                {settings.nisabSource === "auto"
+                  ? "Bank Negara's price has not updated for over 30 days."
+                  : "This nisab figure is over 30 days old. Check it again."}
               </p>
             )
           )}
@@ -209,8 +211,15 @@ export default async function ZakatPage() {
           today={today}
           initial={{
             nisabSource: settings?.nisabSource ?? "official",
-            nisabValue: settings?.nisabValue ?? "",
-            nisabDate: settings?.nisabDate ?? today,
+            // An automatic figure is not something the user typed.
+            nisabValue:
+              settings && settings.nisabSource !== "auto"
+                ? settings.nisabValue
+                : "",
+            nisabDate:
+              settings && settings.nisabSource !== "auto"
+                ? settings.nisabDate
+                : today,
             yearStart: settings?.yearStart ?? "",
           }}
         />

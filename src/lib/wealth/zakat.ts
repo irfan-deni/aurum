@@ -13,10 +13,12 @@ export type ZakatItem = {
   amount: string | null; // used by the "amount" rule
 };
 
-export function nisabInRinggit(source: "gold" | "official", value: string) {
-  return source === "gold"
-    ? new Decimal(value).times(NISAB_GRAMS).toFixed(2)
-    : new Decimal(value).toFixed(2);
+export type NisabSource = "gold" | "official" | "auto";
+
+export function nisabInRinggit(source: NisabSource, value: string) {
+  return source === "official"
+    ? new Decimal(value).toFixed(2)
+    : new Decimal(value).times(NISAB_GRAMS).toFixed(2);
 }
 
 export function estimateZakat<Item extends ZakatItem>(

@@ -10,6 +10,7 @@ import {
   zakatSettings,
 } from "@/db/schema";
 import { requireUser } from "@/lib/auth/require-user";
+import { GOLD, sourceUnit, unitMatches } from "@/lib/prices/sources";
 import { daysBetween, formatDate, todayInMalaysia } from "@/lib/format";
 import type {
   HoldingEditInput,
@@ -17,6 +18,7 @@ import type {
   TransactionInput,
   ZakatInput,
 } from "@/lib/wealth/input";
+import { getMarketPrices } from "./prices";
 import type { Platform } from "@/lib/wealth/options";
 import { findOversold, summarisePortfolio } from "@/lib/wealth/portfolio";
 
@@ -24,6 +26,8 @@ import { findOversold, summarisePortfolio } from "@/lib/wealth/portfolio";
 // from the browser are never trusted on their own.
 
 const OLD_PRICE_DAYS = 30;
+// Bank Negara publishes on working days, so a weekend is not a fault.
+const OLD_AUTOMATIC_DAYS = 3;
 const PER_PAGE = 20;
 
 // A problem the person can fix, shown next to the given form field.
@@ -76,11 +80,38 @@ export async function getPortfolio() {
         .orderBy(valuations.holdingId, desc(valuations.date)),
     ]);
 
+  // Only wait for the price services when something depends on them.
+  const market = holdingRows.some((h) => h.priceSource)
+    ? await getMarketPrices()
+    : new Map<string, never>();
+  const automatic = new Map(
+    holdingRows.flatMap((h) => {
+      const row = h.priceSource ? market.get(h.priceSource) : undefined;
+      return row
+        ? [
+            [
+              h.id,
+              {
+                holdingId: h.id,
+                date: row.date,
+                value: row.price,
+                updatedAt: row.updatedAt,
+              },
+            ] as const,
+          ]
+        : [];
+    }),
+  );
+
   const summary = summarisePortfolio({
     accountIds: accountRows.map((a) => a.id),
     holdings: holdingRows,
     transactions: transactionRows,
-    valuations: valuationRows,
+    // An automatic price replaces typed ones.
+    valuations: [
+      ...valuationRows.filter((v) => !automatic.has(v.holdingId)),
+      ...automatic.values(),
+    ],
   });
   const today = todayInMalaysia();
 
@@ -100,6 +131,7 @@ export async function getPortfolio() {
         .map((h) => {
           const worked = summary.holdings.get(h.id)!;
           const priced = worked.latestValuation;
+          const isAutomatic = automatic.has(h.id);
           return {
             id: h.id,
             name: h.name,
@@ -108,9 +140,12 @@ export async function getPortfolio() {
             unitLabel: h.unitLabel,
             zakatRule: h.zakatRule,
             zakatAmount: h.zakatAmount,
+            priceSource: h.priceSource,
+            isAutomatic,
             ...worked,
             isOld: priced
-              ? daysBetween(priced.date, today) > OLD_PRICE_DAYS
+              ? daysBetween(priced.date, today) >
+                (isAutomatic ? OLD_AUTOMATIC_DAYS : OLD_PRICE_DAYS)
               : false,
           };
         }),
@@ -182,6 +217,26 @@ export async function deleteWealthAccount(
     );
 }
 
+// Checks an automatic price, and fills in the unit it is for.
+async function checkPriceSource(
+  source: string | null,
+  unitLabel: string | null,
+): Promise<{ problem: Problem } | { unitLabel: string | null }> {
+  if (!source) return { unitLabel };
+  if (!(await getMarketPrices()).has(source)) {
+    return { problem: problem("priceSource", "Choose a price from the list.") };
+  }
+  if (!unitMatches(source, unitLabel)) {
+    return {
+      problem: problem(
+        "priceSource",
+        `This price is for 1 ${sourceUnit(source)}, but the holding is measured in ${unitLabel}.`,
+      ),
+    };
+  }
+  return { unitLabel: unitLabel ?? sourceUnit(source) };
+}
+
 export async function createHolding(
   values: HoldingInput,
 ): Promise<Problem | undefined> {
@@ -189,21 +244,31 @@ export async function createHolding(
   if (!(await ownAccount(userId, values.accountId))) {
     return problem("accountId", "Choose a platform.");
   }
-  await db.insert(holdings).values({
-    ...values,
-    unitLabel: values.tracking === "units" ? values.unitLabel : null,
-    userId,
-  });
+  const isUnits = values.tracking === "units";
+  const priceSource = isUnits ? values.priceSource : null;
+  const checked = await checkPriceSource(
+    priceSource,
+    isUnits ? values.unitLabel : null,
+  );
+  if ("problem" in checked) return checked.problem;
+  await db
+    .insert(holdings)
+    .values({ ...values, priceSource, unitLabel: checked.unitLabel, userId });
 }
 
 export async function updateHolding(
   holdingId: string,
   values: HoldingEditInput,
-) {
+): Promise<Problem | undefined> {
   const { id: userId } = await requireUser();
+  const holding = await ownHolding(userId, holdingId);
+  if (!holding) return problem("form", "This holding no longer exists.");
+  const priceSource = holding.tracking === "units" ? values.priceSource : null;
+  const checked = await checkPriceSource(priceSource, holding.unitLabel);
+  if ("problem" in checked) return checked.problem;
   await db
     .update(holdings)
-    .set(values)
+    .set({ ...values, priceSource, unitLabel: checked.unitLabel })
     .where(and(eq(holdings.id, holdingId), eq(holdings.userId, userId)));
 }
 
@@ -429,11 +494,30 @@ export async function getZakatSettings() {
     .select()
     .from(zakatSettings)
     .where(eq(zakatSettings.userId, userId));
+  if (row?.nisabSource === "auto") {
+    const gold = (await getMarketPrices()).get(GOLD);
+    if (gold) return { ...row, nisabValue: gold.price, nisabDate: gold.date };
+  }
   return row ?? null;
 }
 
-export async function saveZakatSettings(values: ZakatInput) {
+export async function saveZakatSettings(
+  input: ZakatInput,
+): Promise<Problem | undefined> {
   const { id: userId } = await requireUser();
+  let values;
+  if (input.nisabSource === "auto") {
+    const gold = (await getMarketPrices()).get(GOLD);
+    if (!gold) {
+      return problem(
+        "form",
+        "Bank Negara's price is not available right now. Enter a figure instead, or try again later.",
+      );
+    }
+    values = { ...input, nisabValue: gold.price, nisabDate: gold.date };
+  } else {
+    values = input;
+  }
   await db
     .insert(zakatSettings)
     .values({ ...values, userId })

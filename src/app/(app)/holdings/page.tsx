@@ -26,7 +26,7 @@ export default async function HoldingsPage() {
     <>
       <h1 className="text-xl font-semibold">Holdings</h1>
       <div className="flex flex-wrap gap-2">
-        {accounts.some((a) => a.holdings.length > 0) && (
+        {accounts.some((a) => a.holdings.some((h) => !h.isAutomatic)) && (
           <LinkButton href="/holdings/values">Update values</LinkButton>
         )}
         <LinkButton href="/holdings/new-platform" variant="outline">

@@ -8,6 +8,7 @@ import {
   formatQuantity,
   formatUnitPrice,
 } from "@/lib/format";
+import { GOLD } from "@/lib/prices/sources";
 import { PLATFORM_LABELS } from "@/lib/wealth/options";
 import { Profit } from "./profit";
 
@@ -22,8 +23,13 @@ function priceNote(holding: PortfolioHolding) {
   }
   if (isZero(quantity)) return "None held";
   const held = `${formatQuantity(quantity)} ${unitLabel ?? "units"}`;
+  const from = !holding.isAutomatic
+    ? ""
+    : holding.priceSource === GOLD
+      ? ". Estimate from Bank Negara's gold price"
+      : ", from Luno";
   return latest
-    ? `${held} at ${formatUnitPrice(latest.value)} on ${formatDate(latest.date)}`
+    ? `${held} at ${formatUnitPrice(latest.value)} on ${formatDate(latest.date)}${from}`
     : `${held}. No price entered yet, shown at cost`;
 }
 
@@ -62,7 +68,9 @@ export function PlatformCard({
                 <p className="text-muted-foreground">{priceNote(holding)}</p>
                 {holding.isOld && (
                   <p className="font-medium">
-                    Over 30 days old. Update it for a correct total.
+                    {holding.isAutomatic
+                      ? "This price has not updated for over 3 days."
+                      : "Over 30 days old. Update it for a correct total."}
                   </p>
                 )}
               </div>

@@ -13,7 +13,8 @@ export async function saveSettings(
   await requireUser();
   const input = zakatInput.safeParse(Object.fromEntries(formData));
   if (!input.success) return { errors: fieldErrors(input.error) };
-  await saveZakatSettings(input.data);
+  const problem = await saveZakatSettings(input.data);
+  if (problem) return { errors: { [problem.field]: problem.message } };
   revalidatePath("/zakat");
   redirect("/zakat");
 }

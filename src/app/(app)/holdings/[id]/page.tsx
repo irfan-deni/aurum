@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DeleteButton } from "@/components/delete-button";
 import { LinkButton } from "@/components/link-button";
+import { getMarketPrices } from "@/db/queries/prices";
 import { getHolding } from "@/db/queries/wealth";
 import { isId } from "@/lib/wealth/input";
 import { CATEGORY_LABELS } from "@/lib/wealth/options";
@@ -18,6 +19,8 @@ export default async function HoldingPage({
   const { from } = await searchParams;
   const holding = isId(id) ? await getHolding(id) : null;
   if (!holding) notFound();
+  const priceSources =
+    holding.tracking === "units" ? [...(await getMarketPrices()).keys()] : [];
 
   return (
     <>
@@ -31,9 +34,11 @@ export default async function HoldingPage({
         <LinkButton href={`/journal/new?holding=${holding.id}`}>
           Add entry
         </LinkButton>
-        <LinkButton href="/holdings/values" variant="outline">
-          Update value
-        </LinkButton>
+        {!holding.priceSource && (
+          <LinkButton href="/holdings/values" variant="outline">
+            Update value
+          </LinkButton>
+        )}
       </div>
       <EditHoldingForm
         action={editHolding.bind(null, holding.id, from === "zakat")}
@@ -42,7 +47,9 @@ export default async function HoldingPage({
           category: holding.category,
           zakatRule: holding.zakatRule,
           zakatAmount: holding.zakatAmount,
+          priceSource: holding.priceSource,
         }}
+        priceSources={priceSources}
       />
       <DeleteButton
         action={removeHolding.bind(null, holding.id)}

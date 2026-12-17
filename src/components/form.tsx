@@ -130,7 +130,7 @@ export function RadioGroup<Value extends string>({
   return (
     <fieldset>
       <legend className="font-medium">{legend}</legend>
-      <div className="flex flex-col sm:flex-row sm:gap-6">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:gap-x-6">
         {options.map((option) => (
           <label
             key={option.value}

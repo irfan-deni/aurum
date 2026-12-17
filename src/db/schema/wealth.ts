@@ -35,7 +35,7 @@ export const zakatRule = pgEnum("zakat_rule", [
   "none",
   "undecided",
 ]);
-export const nisabSource = pgEnum("nisab_source", ["gold", "official"]);
+export const nisabSource = pgEnum("nisab_source", ["gold", "official", "auto"]);
 
 export const wealthAccounts = pgTable(
   "wealth_accounts",
@@ -63,6 +63,8 @@ export const holdings = pgTable(
     // units: quantity x price. value: the total the platform shows.
     tracking: holdingTracking("tracking").notNull(),
     unitLabel: text("unit_label"),
+    // An automatic price from market_prices, or null when prices are typed.
+    priceSource: text("price_source"),
     zakatRule: zakatRule("zakat_rule").notNull(),
     // Only used when zakat_rule is "amount".
     zakatAmount: money("zakat_amount"),
@@ -77,6 +79,10 @@ export const holdings = pgTable(
     unique("holdings_id_user_unique").on(table.id, table.userId),
     unique("holdings_id_account_unique").on(table.id, table.accountId),
     index("holdings_user_idx").on(table.userId),
+    check(
+      "holdings_price_source_check",
+      sql`${table.priceSource} is null or ${table.tracking} = 'units'`,
+    ),
     check(
       "holdings_zakat_amount_check",
       sql`(${table.zakatRule} = 'amount') = (${table.zakatAmount} is not null)`,
@@ -154,6 +160,7 @@ export const zakatSettings = pgTable("zakat_settings", {
   userId: uuid("user_id").primaryKey(),
   nisabSource: nisabSource("nisab_source").notNull(),
   // RM per gram when the source is gold, or the nisab itself when official.
+  // For auto: the gold price when saved, used only if no market price exists.
   nisabValue: money("nisab_value").notNull(),
   nisabDate: date("nisab_date", { mode: "string" }).notNull(),
   yearStart: date("year_start", { mode: "string" }),

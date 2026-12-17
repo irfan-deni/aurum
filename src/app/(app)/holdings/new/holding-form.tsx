@@ -17,20 +17,27 @@ import {
   type ZakatRule,
 } from "@/lib/wealth/options";
 import { addHolding } from "../actions";
+import { PriceField, priceSourcesFor } from "../price-field";
 import { ZakatFields } from "../zakat-fields";
 
 export function HoldingForm({
   platforms,
   initialPlatform,
+  priceSources,
 }: {
   platforms: { id: string; name: string }[];
   initialPlatform: string;
+  priceSources: string[];
 }) {
   const [category, setCategory] = useState<Category | "">("");
   const [tracking, setTracking] = useState<Tracking>("units");
   const [rule, setRule] = useState<ZakatRule>("undecided");
 
+  const [priceSource, setPriceSource] = useState("");
+  const priceOptions = priceSourcesFor(category, priceSources);
+
   function chooseCategory(next: Category) {
+    setPriceSource("");
     setCategory(next);
     setTracking(suggestsUnits(next) ? "units" : "value");
     setRule(DEFAULT_ZAKAT_RULE[next]);
@@ -90,11 +97,19 @@ export function HoldingForm({
             ]}
             hint={
               tracking === "units"
-                ? "Best for gold, coins and shares. You enter the price of one unit in RM."
+                ? "Best for gold, coins and shares. Some prices can update by themselves."
                 : "Best for Wahed and ASB. You enter the total the app shows."
             }
           />
           {tracking === "units" && (
+            <PriceField
+              options={priceOptions}
+              value={priceSource}
+              onChange={setPriceSource}
+              error={errors.priceSource}
+            />
+          )}
+          {tracking === "units" && !priceSource && (
             <Field
               name="unitLabel"
               label="Unit (optional)"
@@ -106,9 +121,13 @@ export function HoldingForm({
               )}
             </Field>
           )}
-          {/* A hidden input keeps the form complete when the field is absent. */}
-          {tracking === "value" && (
+          {/* Hidden inputs keep the form complete when a field is absent. An
+              automatic price sets its own unit. */}
+          {(tracking === "value" || priceSource) && (
             <input type="hidden" name="unitLabel" value="" />
+          )}
+          {tracking === "value" && (
+            <input type="hidden" name="priceSource" value="" />
           )}
           <ZakatFields
             category={category}
