@@ -13,9 +13,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const dashboard = await getDashboard(range);
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6 sm:py-10">
+    <>
       <header className="flex flex-col gap-4">
-        <p className="text-lg font-semibold tracking-tight text-gold">Aurum</p>
         {dashboard && (
           <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -23,7 +22,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                 <h1 className="text-xl font-semibold">
                   {dashboard.account.label}
                 </h1>
-                <Badge variant="outline">Demo</Badge>
+                <Badge
+                  variant={
+                    dashboard.account.mode === "live" ? "default" : "outline"
+                  }
+                >
+                  {dashboard.account.mode === "live" ? "Live" : "Demo"}
+                </Badge>
               </div>
               <p className="text-sm text-muted-foreground">
                 {dashboard.account.broker}
@@ -42,7 +47,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
       {!dashboard ? (
         <EmptyState
           title="No account yet"
-          text="Account figures will appear here once an MT4 demo account is added."
+          text="Account figures will appear here once an MT4 account is added."
         />
       ) : !dashboard.latest ? (
         <EmptyState
@@ -75,6 +80,6 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           </section>
         </>
       )}
-    </main>
+    </>
   );
 }

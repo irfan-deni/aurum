@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { accountSnapshots, tradingAccounts } from "@/db/schema";
+import { requireUser } from "@/lib/auth/require-user";
 import type { Range } from "@/lib/range";
 
 // Keep one reading per bucket, so the chart stays light however often the EA
@@ -14,16 +15,17 @@ const WINDOWS: Record<Range, { length: string; bucket: string }> = {
 };
 
 export async function getDashboard(range: Range) {
-  // The page has no login yet, so live accounts must never be returned here.
+  await requireUser();
+
   const [account] = await db
     .select({
       id: tradingAccounts.id,
       label: tradingAccounts.label,
       broker: tradingAccounts.broker,
       currency: tradingAccounts.currency,
+      mode: tradingAccounts.mode,
     })
     .from(tradingAccounts)
-    .where(eq(tradingAccounts.mode, "demo"))
     .orderBy(asc(tradingAccounts.createdAt), asc(tradingAccounts.id))
     .limit(1);
 

@@ -1,7 +1,7 @@
 import { defineConfig } from "@neon/config/v1";
 
 export default defineConfig({
-  auth: false,
+  auth: true,
   branch: (branch) => {
     // Long-lived branches never expire: production (default) and dev.
     if (branch.isDefault || branch.name === "dev") {
